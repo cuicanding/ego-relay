@@ -1,0 +1,15 @@
+[Unit]
+Description=ego-relay switchboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/path/to/ego-relay
+ExecStart=/path/to/ego-relay/bin/ego-relay serve --config /path/to/ego-relay/config.json
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

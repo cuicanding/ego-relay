@@ -1,0 +1,11 @@
+{
+  "relay_url": "https://relay.example.com",
+  "token": "<browser token>",
+  "ego_browser": "",
+  "ego_version": "",
+  "working_dir": "",
+  "job_timeout_seconds": 900,
+  "log_file": "connector.log",
+  "file_root": "",
+  "max_file_bytes": 536870912
+}

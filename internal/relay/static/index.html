@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>ego relay</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <a class="brand" href="/" aria-label="ego relay 首页">
+        <span class="brand-glyph" aria-hidden="true">er</span>
+        <span class="brand-word">ego relay</span>
+      </a>
+      <div class="masthead-side">
+        <span class="relay-url" id="public-url"></span>
+        <button class="button-quiet" id="logout-button" type="button" hidden>退出</button>
+      </div>
+    </header>
+
+    <section class="login-view" id="login-view" hidden>
+      <div class="login-copy">
+        <p class="eyebrow">Private switchboard</p>
+        <h1>接上那条线，<br>让 agent 找到浏览器。</h1>
+        <p class="lede">这是一台只属于你的 ego relay。输入管理口令，查看哪条线在发光。</p>
+      </div>
+      <form class="login-panel" id="login-form" autocomplete="off">
+        <label class="field-label" for="admin-token">管理口令</label>
+        <input class="field-input" id="admin-token" name="token" type="password" required autofocus spellcheck="false">
+        <p class="form-error" id="login-error" role="alert" hidden></p>
+        <button class="button-primary" type="submit">打开接线台</button>
+        <p class="fine-print">口令在 relay 数据目录的 bootstrap-secrets.json 里，第一次启动时生成。</p>
+      </form>
+    </section>
+
+    <section class="dashboard" id="dashboard" hidden>
+      <div class="intro">
+        <div>
+          <p class="eyebrow">Private switchboard</p>
+          <h1>给 agent 一条<br>通往浏览器的专线。</h1>
+        </div>
+        <p class="lede">远程主机主动出站，agent 只和 relay 说话。脚本、登录态和 Space 都留在浏览器那一侧。</p>
+      </div>
+
+      <div class="notice" id="notice" role="status" hidden></div>
+
+      <section class="stat-strip" aria-label="运行状态">
+        <div class="stat">
+          <span class="stat-value" id="stat-agents">0</span>
+          <span class="stat-label">在线 agent</span>
+        </div>
+        <div class="stat">
+          <span class="stat-value" id="stat-browsers">0</span>
+          <span class="stat-label">在线浏览器</span>
+        </div>
+        <div class="stat">
+          <span class="stat-value" id="stat-running">0</span>
+          <span class="stat-label">运行中</span>
+        </div>
+        <div class="stat">
+          <span class="stat-value" id="stat-recent">0</span>
+          <span class="stat-label">最近完成</span>
+        </div>
+      </section>
+
+      <section class="panel patch-panel" aria-labelledby="lines-title">
+        <header class="panel-head">
+          <div>
+            <h2 id="lines-title">线路</h2>
+            <p>每个 agent 接一台浏览器。改变接线只影响下一次运行。</p>
+          </div>
+          <span class="panel-tag">agent → browser</span>
+        </header>
+        <div class="line-list" id="line-list"></div>
+      </section>
+
+      <div class="split">
+        <section class="panel" aria-labelledby="browsers-title">
+          <header class="panel-head">
+            <div>
+              <h2 id="browsers-title">浏览器</h2>
+              <p>远程主机上的 connector 连到这里。</p>
+            </div>
+          </header>
+          <div class="browser-list" id="browser-list"></div>
+        </section>
+
+        <section class="panel" aria-labelledby="issue-title">
+          <header class="panel-head">
+            <div>
+              <h2 id="issue-title">签发新线路</h2>
+              <p>令牌只在生成时显示一次。</p>
+            </div>
+          </header>
+          <div class="issue-block">
+            <form class="issue-form" id="create-agent-form" autocomplete="off">
+              <label class="field-label" for="new-agent-id">agent 名称</label>
+              <div class="field-row">
+                <input class="field-input" id="new-agent-id" name="id" placeholder="例如 agent-home" pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,47}" required spellcheck="false">
+                <button class="button-secondary" type="submit">生成初始令牌</button>
+              </div>
+              <div class="token-box" id="new-agent-token" hidden></div>
+            </form>
+            <form class="issue-form" id="create-browser-form" autocomplete="off">
+              <label class="field-label" for="new-browser-id">browser 名称</label>
+              <div class="field-row">
+                <input class="field-input" id="new-browser-id" name="id" placeholder="例如 browser-win" pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,47}" required spellcheck="false">
+                <button class="button-secondary" type="submit">生成初始令牌</button>
+              </div>
+              <div class="token-box" id="new-browser-token" hidden></div>
+            </form>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel" aria-labelledby="jobs-title">
+        <header class="panel-head">
+          <div>
+            <h2 id="jobs-title">最近运行</h2>
+            <p>只记录任务的时间、归属和退出状态，不保存脚本内容。</p>
+          </div>
+          <span class="panel-tag" id="jobs-count">0</span>
+        </header>
+        <div class="table-wrap">
+          <table class="jobs-table">
+            <thead>
+              <tr>
+                <th scope="col">开始时间</th>
+                <th scope="col">agent</th>
+                <th scope="col">浏览器</th>
+                <th scope="col">状态</th>
+                <th scope="col">耗时</th>
+                <th scope="col">退出码</th>
+              </tr>
+            </thead>
+            <tbody id="jobs-body"></tbody>
+          </table>
+        </div>
+        <p class="empty-note" id="jobs-empty" hidden>还没有运行记录。</p>
+      </section>
+
+      <footer class="footer">
+        <span>protocol v1</span>
+        <span>relay 只转发官方 ego-browser 的输出</span>
+      </footer>
+    </section>
+  </main>
+
+  <section class="live-layer" id="live-layer" hidden aria-label="实时接管">
+    <div class="live-shell" role="dialog" aria-modal="true" aria-labelledby="live-title">
+      <header class="live-head">
+        <div>
+          <p class="eyebrow">Human takeover</p>
+          <h2 id="live-title">接管浏览器</h2>
+          <p class="live-sub" id="live-sub"></p>
+        </div>
+        <button class="button-quiet" id="live-close" type="button">关闭</button>
+      </header>
+
+      <form class="live-start" id="live-start-form" autocomplete="off">
+        <label class="field-label" for="live-space">Space 名称或 ID（留空自动选择最近交接给用户的 Space）</label>
+        <div class="field-row">
+          <input class="field-input" id="live-space" name="space" placeholder="例如 space2；留空自动" spellcheck="false">
+          <button class="button-secondary" id="live-start-button" type="submit">开始画面</button>
+        </div>
+      </form>
+
+      <div class="live-toolbar" id="live-toolbar" hidden>
+        <form class="live-url-form" id="live-url-form" autocomplete="off">
+          <input class="field-input" id="live-url" placeholder="https://..." spellcheck="false" aria-label="远程页面地址">
+          <button class="button-secondary" type="submit">前往</button>
+        </form>
+        <button class="button-secondary" id="live-reload-button" type="button">刷新</button>
+        <button class="button-secondary" id="live-stop-button" type="button">停止并交回</button>
+      </div>
+
+      <p class="live-status" id="live-status" role="status">选择一个浏览器，再点“实时接管”。</p>
+
+      <div class="live-stage" id="live-stage" hidden>
+        <img id="live-frame" alt="远程浏览器实时画面" draggable="false">
+      </div>
+
+      <form class="live-input-row" id="live-text-form" autocomplete="off" hidden>
+        <input class="field-input" id="live-text" placeholder="先点远程输入框，再在这里输入文字" spellcheck="false">
+        <button class="button-secondary" type="submit">发送文字</button>
+        <button class="button-secondary" type="button" data-live-key="Enter">Enter</button>
+        <button class="button-secondary" type="button" data-live-key="Tab">Tab</button>
+        <button class="button-secondary" type="button" data-live-key="Escape">Esc</button>
+        <button class="button-secondary" type="button" data-live-key="Backspace">退格</button>
+      </form>
+    </div>
+  </section>
+  <script src="/assets/app.js"></script>
+</body>
+</html>

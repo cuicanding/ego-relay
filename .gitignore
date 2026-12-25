@@ -1,0 +1,8 @@
+/bin/
+/data/
+/dist/
+/windows/ego-relay.exe
+/windows/connector.json
+/config.json
+*.log
+*.part

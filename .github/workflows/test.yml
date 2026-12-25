@@ -1,0 +1,30 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Go tests
+        run: go test -mod=vendor ./...
+      - name: Local e2e
+        run: ./scripts/local-e2e.sh
+      - name: Multi-route e2e
+        run: ./scripts/multi-route-e2e.sh
+      - name: Live viewer e2e
+        run: |
+          python3 -m pip install websocket-client
+          ./scripts/live-e2e.sh

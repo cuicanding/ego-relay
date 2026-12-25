@@ -1,0 +1,5 @@
+# Append to the existing Caddyfile. Replace the host and certificate paths.
+<public-host>:8009 {
+	tls /etc/caddy/certs/<public-host>.cer /etc/caddy/certs/<public-host>.key
+	reverse_proxy 127.0.0.1:8801
+}

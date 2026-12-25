@@ -1,0 +1,6 @@
+{
+  "listen": "127.0.0.1:8801",
+  "data_dir": "/var/lib/ego-relay",
+  "public_url": "https://relay.example.com",
+  "job_timeout_seconds": 900
+}
