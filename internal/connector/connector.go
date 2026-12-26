@@ -841,7 +841,24 @@ func resolveEgoBrowser() (string, error) {
 			}
 		}
 	}
-	return "", fmt.Errorf("ego-browser not found in PATH; set ego_browser in connector.json to the full ego-browser.exe path")
+	if runtime.GOOS == "darwin" {
+		var candidates []string
+		if home, err := os.UserHomeDir(); err == nil {
+			candidates = append(candidates,
+				filepath.Join(home, ".local", "bin", "ego-browser"),
+			)
+		}
+		candidates = append(candidates,
+			"/opt/homebrew/bin/ego-browser",
+			"/usr/local/bin/ego-browser",
+		)
+		for _, candidate := range candidates {
+			if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+				return candidate, nil
+			}
+		}
+	}
+	return "", fmt.Errorf("ego-browser not found; install ego lite and finish onboarding (check `command -v ego-browser`), or set ego_browser in connector.json to the full path")
 }
 
 func websocketEndpoint(base, path string) (string, error) {

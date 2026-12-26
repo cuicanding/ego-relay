@@ -47,6 +47,10 @@ admin browser
 go build -mod=vendor -o bin/ego-relay ./cmd/ego-relay
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 \
   go build -mod=vendor -o windows/ego-relay.exe ./cmd/ego-relay
+CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 \
+  go build -mod=vendor -o macos/ego-relay-darwin-arm64 ./cmd/ego-relay
+CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 \
+  go build -mod=vendor -o macos/ego-relay-darwin-amd64 ./cmd/ego-relay
 ```
 
 ### 2. relay
@@ -107,6 +111,20 @@ token，再运行 `install.ps1`（脚本会注册但不启动任务，填好后
 `Start-ScheduledTask -TaskName ego-relay-connector`）。升级时保留已有的
 `connector.json`，只替换可执行文件。
 
+在 macOS 普通 Terminal（不要 `sudo`）里：
+
+```bash
+cd /path/to/unzipped/ego-relay-macos
+chmod +x install.sh uninstall.sh
+./install.sh
+```
+
+脚本安装到 `~/Library/Application Support/ego-relay/`，创建
+`~/Library/LaunchAgents/com.ego-relay.connector.plist`，在用户登录时启动
+connector。公开包不带 `connector.json`，先复制 `connector.example.json` 并填入
+`relay_url` 和 browser token；填好后再运行一次 `./install.sh`。升级时保留已有配置。
+macOS 先确认 ego(lite) 已运行且 `command -v ego-browser` 能找到命令。
+
 `connector.json` 常用字段：
 
 ```json
@@ -120,8 +138,11 @@ token，再运行 `install.ps1`（脚本会注册但不启动任务，填好后
 }
 ```
 
+- `relay_url` 是远端主机能访问到的 relay 公网 TLS 地址（如
+  `https://<relay-host>:8009`），不要填 `127.0.0.1`。
 - `ego_browser` 留空时优先 PATH，再尝试常见安装路径；找不到时填完整路径。
-- `file_root` 留空时使用 `%LOCALAPPDATA%\ego-relay\files`（macOS/Linux 用用户 cache 目录）。
+- `file_root` 留空时 Windows 使用 `%LOCALAPPDATA%\ego-relay\files`，macOS 使用
+  `~/Library/Caches/ego-relay/files`，Linux 使用用户 cache 目录。
 - `max_file_bytes` 默认 512 MiB，单文件超过会在 connector 侧被拒绝。
 - connector 必须在普通交互会话运行；提权会话可能触发 ego-browser exit code 9。
 
@@ -199,7 +220,8 @@ agent token 的强沙箱。当前没有断点续传。
 - relay 只监听回环地址，公网只暴露 Caddy 的 TLS 端口。
 - 管理口令等同全部 agent/browser 的控制权；公网部署建议再加 VPN、来源白名单或
   反向代理认证，至少保证入口只有 TLS。
-- 不要把 `data/`、`windows/connector.json`、`~/.config/ego-relay/agent.json` 提交到公开仓库。
+- 不要把 `data/`、`windows/connector.json`、`macos/connector.json`、
+  `~/.config/ego-relay/agent.json` 提交到公开仓库。
 
 ## 测试
 
@@ -208,6 +230,7 @@ go test -mod=vendor ./...
 ./scripts/local-e2e.sh
 ./scripts/multi-route-e2e.sh
 ./scripts/windows-wine-e2e.sh
+./scripts/macos-install-test.sh
 ./scripts/live-e2e.sh        # 需要 python3 的 websocket-client
 ```
 
@@ -215,10 +238,13 @@ go test -mod=vendor ./...
 - `multi-route-e2e.sh`：两个 agent、两个 browser、动态路由
 - `windows-wine-e2e.sh`：交叉编译的 Windows connector 在 Wine 下真实连接 relay，
   验证文件桥和退出码
+- `macos-install-test.sh`：用假的 `uname`/`id`/`launchctl` 验证 macOS 安装脚本的
+  配置占位检查、LaunchAgent plist、升级保留配置和卸载清理
 - `live-e2e.sh`：mock connector 验证 viewer WebSocket、画面帧和人工输入命令
 
-GitHub Actions（`.github/workflows/test.yml`）在 Linux 上运行 Go 测试、本地
-E2E、多路由 E2E 和 viewer E2E；Wine 测试目前只在本机跑。
+GitHub Actions（`.github/workflows/test.yml`）在 Ubuntu 上运行 Go 测试、本地
+E2E、多路由 E2E、macOS 安装脚本测试和 viewer E2E，在 macOS runner 上运行 Go
+测试、构建 arm64/amd64 connector 并执行原生 `version`；Wine 测试目前只在本机跑。
 
 真实 Windows 上的验证（2026-12-25）包括：agent 启动远端 ego(lite)、创建/关闭
 TaskSpace、读取真实登录态的 Google 页面；用临时 0.2.0 connector 验证了 1.2 MB
@@ -244,6 +270,8 @@ systemctl --user restart ego-relay.service
 - 官方 DSH skill：`~/.dsh/skills/ego-browser/SKILL.md`
 - Windows 包：`dist/ego-relay-windows-amd64.zip`（私用，含 `connector.json`，勿公开）
 - Windows 公开包：`dist/ego-relay-windows-amd64-public.zip`（不含 token）
+- macOS 包：`dist/ego-relay-macos.zip`（私用，含 `connector.json`，勿公开）
+- macOS 公开包：`dist/ego-relay-macos-public.zip`（不含 token，含 arm64/amd64 二进制）
 
 管理口令在 `data/bootstrap-secrets.json` 的 `admin_token`；不要打印或提交。
 

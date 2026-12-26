@@ -24,7 +24,34 @@ jobs:
         run: ./scripts/local-e2e.sh
       - name: Multi-route e2e
         run: ./scripts/multi-route-e2e.sh
+      - name: macOS installer script test
+        run: ./scripts/macos-install-test.sh
       - name: Live viewer e2e
         run: |
           python3 -m pip install websocket-client
           ./scripts/live-e2e.sh
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Go tests
+        run: go test -mod=vendor ./...
+      - name: Build macOS binaries
+        run: |
+          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -mod=vendor -o /tmp/ego-relay-darwin-arm64 ./cmd/ego-relay
+          CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -mod=vendor -o /tmp/ego-relay-darwin-amd64 ./cmd/ego-relay
+      - name: Run native binary
+        run: |
+          case "$(uname -m)" in
+            arm64) /tmp/ego-relay-darwin-arm64 version ;;
+            x86_64) /tmp/ego-relay-darwin-amd64 version ;;
+            *) echo "unsupported runner architecture"; exit 1 ;;
+          esac
+      - name: Validate installer scripts
+        run: |
+          sh -n macos/install.sh
+          sh -n macos/uninstall.sh

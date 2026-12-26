@@ -3,6 +3,8 @@
 /dist/
 /windows/ego-relay.exe
 /windows/connector.json
+/macos/ego-relay-darwin-*
+/macos/connector.json
 /config.json
 *.log
 *.part
